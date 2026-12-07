@@ -53,6 +53,16 @@ JS_EXPORT void JSRemoteInspectorSetInspectionEnabledByDefault(bool) JSC_API_DEPR
 JS_EXPORT bool JSRemoteInspectorGetInspectionFollowsInternalPolicies(void) JSC_API_AVAILABLE(macos(13.3), ios(16.4));
 JS_EXPORT void JSRemoteInspectorSetInspectionFollowsInternalPolicies(bool) JSC_API_AVAILABLE(macos(13.3), ios(16.4));
 
+/* Changed 2026-12-08 (not upstream).
+   While the debugger holds a context paused, JavaScriptCore waits in a loop on the
+   paused thread: one turn of that thread's run loop (which delivers the inspector's
+   messages, among them the one that ends the pause), then one call of this callback,
+   with the context's lock dropped. The callback is the host's place to wait (a short
+   sleep, a wait on its own event) and must not evaluate script in the paused context.
+   One callback for the process; NULL removes it. Any thread may set it. */
+typedef void (*JSRemoteInspectorPauseCallback)(void* info);
+JS_EXPORT void JSRemoteInspectorSetPauseCallback(JSRemoteInspectorPauseCallback callback, void* info);
+
 #ifdef __cplusplus
 }
 #endif

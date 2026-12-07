@@ -27,6 +27,7 @@
 #include "JSRemoteInspector.h"
 
 #include "JSGlobalObjectConsoleClient.h"
+#include "JSGlobalObjectDebugger.h"
 #include <wtf/ProcessID.h>
 
 #if ENABLE(REMOTE_INSPECTOR)
@@ -138,4 +139,10 @@ bool JSRemoteInspectorGetInspectionFollowsInternalPolicies(void)
 void JSRemoteInspectorSetInspectionFollowsInternalPolicies(bool followsInternalPolicies)
 {
     inspectionFollowsInternalPolicies = followsInternalPolicies;
+}
+
+// Changed 2026-12-08 (not upstream).
+void JSRemoteInspectorSetPauseCallback(JSRemoteInspectorPauseCallback callback, void* info)
+{
+    Inspector::JSGlobalObjectDebugger::setPauseCallback(callback, info);
 }

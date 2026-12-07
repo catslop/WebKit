@@ -833,11 +833,26 @@ function(WEBKIT_SYMLINK_FILES target_name)
             file(MAKE_DIRECTORY ${opt_DESTINATION}/${file_dir})
             set(dst_file ${opt_DESTINATION}/${file})
         endif ()
-        add_custom_command(OUTPUT ${dst_file}
-            COMMAND ${CMAKE_COMMAND} -E create_symlink ${src_file} ${dst_file}
-            MAIN_DEPENDENCY ${src_file}
-            VERBATIM
-        )
+        if (CMAKE_HOST_WIN32)
+            # Changed 2026-12-08 (not upstream): a Windows host without the symbolic link
+            # privilege (no Developer Mode, not elevated) cannot run create_symlink, and
+            # neither a copy nor a hard link will do: the compiler must see ONE file whether
+            # a header is reached as "X.h" or as <JavaScriptCore/X.h> (#pragma once goes by
+            # file identity). So the destination is a one-line forwarding header that
+            # includes the real file by its absolute path.
+            add_custom_command(OUTPUT ${dst_file}
+                COMMAND ${CMAKE_COMMAND} -DSRC=${src_file} -DDST=${dst_file} -P ${CMAKE_SOURCE_DIR}/Source/cmake/ForwardHeader.cmake
+                MAIN_DEPENDENCY ${src_file}
+                DEPENDS ${CMAKE_SOURCE_DIR}/Source/cmake/ForwardHeader.cmake
+                VERBATIM
+            )
+        else ()
+            add_custom_command(OUTPUT ${dst_file}
+                COMMAND ${CMAKE_COMMAND} -E create_symlink ${src_file} ${dst_file}
+                MAIN_DEPENDENCY ${src_file}
+                VERBATIM
+            )
+        endif ()
         list(APPEND dst_files ${dst_file})
     endforeach ()
     add_custom_target(${target_name} ALL DEPENDS ${dst_files})

@@ -28,6 +28,7 @@
 
 #include "JSGlobalObject.h"
 #include "JSLock.h"
+#include <atomic>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -36,6 +37,17 @@ namespace Inspector {
 using namespace JSC;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(JSGlobalObjectDebugger);
+
+// Changed 2026-12-08 (not upstream): see setPauseCallback in the header.
+static std::atomic<JSGlobalObjectDebugger::PauseCallback> s_pauseCallback { nullptr };
+static std::atomic<void*> s_pauseCallbackInfo { nullptr };
+
+void JSGlobalObjectDebugger::setPauseCallback(PauseCallback callback, void* info)
+{
+    s_pauseCallback.store(nullptr);
+    s_pauseCallbackInfo.store(info);
+    s_pauseCallback.store(callback);
+}
 
 JSGlobalObjectDebugger::JSGlobalObjectDebugger(JSGlobalObject& globalObject)
     : Debugger(globalObject.vm())
@@ -69,6 +81,13 @@ void JSGlobalObjectDebugger::runEventLoopWhilePaused()
     while (!m_doneProcessingDebuggerEvents) {
         if (RunLoop::cycle(JSGlobalObjectDebugger::runLoopModeSingleton()) == RunLoop::CycleResult::Stop)
             break;
+
+        // Changed 2026-12-08 (not upstream): where the host waits. The generic run
+        // loop's cycle() never waits, so without a callback this loop spins.
+        if (m_doneProcessingDebuggerEvents)
+            break;
+        if (auto callback = s_pauseCallback.load())
+            callback(s_pauseCallbackInfo.load());
     }
 }
 

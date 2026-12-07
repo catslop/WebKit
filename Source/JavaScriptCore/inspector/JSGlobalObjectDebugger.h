@@ -42,6 +42,13 @@ public:
 
     static RunLoopMode NODELETE runLoopModeSingleton();
 
+    // Changed 2026-12-08 (not upstream): the host's turn while a pause lasts.
+    // Called on the paused thread, with the VM's lock dropped, once per turn of
+    // the wait in runEventLoopWhilePaused(). Null (the default) keeps the loop
+    // as upstream has it.
+    using PauseCallback = void (*)(void* info);
+    static void setPauseCallback(PauseCallback, void* info);
+
 private:
     // JSC::Debugger
     void attachDebugger() final;
